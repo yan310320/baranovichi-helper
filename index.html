@@ -7,8 +7,8 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
-:root{--bg:#fff;--fg:#1c1c1e;--mut:#6b6b70;--line:#e3e3e6;--acc:#2563eb}
-@media(prefers-color-scheme:dark){:root{--bg:#18181b;--fg:#f2f2f3;--mut:#9a9aa1;--line:#2c2c31;--acc:#3b82f6}}
+:root{--bg:#fff;--fg:#1c1c1e;--mut:#6b6b70;--line:#e3e3e6;--acc:#2563eb;--good:#16a34a;--bad:#dc2626}
+@media(prefers-color-scheme:dark){:root{--bg:#18181b;--fg:#f2f2f3;--mut:#9a9aa1;--line:#2c2c31;--acc:#3b82f6;--good:#22c55e;--bad:#f87171}}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0;font:15px system-ui,sans-serif;background:var(--bg);color:var(--fg)}
 #app{display:grid;grid-template-columns:370px 1fr;height:100%}
@@ -19,25 +19,66 @@ input[type=search],select{width:100%;padding:8px 10px;border:1px solid var(--lin
 .tabs{display:flex;gap:6px;padding:0 14px 8px}
 .tab{flex:1;text-align:center;padding:7px;border:1px solid var(--line);border-radius:8px;cursor:pointer;font-size:14px}
 .tab.act{background:var(--acc);color:#fff;border-color:var(--acc)}
-#cats{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 10px}
-.chip{border:1px solid var(--line);border-radius:999px;padding:4px 10px;cursor:pointer;font-size:13px;user-select:none;display:flex;gap:5px;align-items:center}
+#cats{overflow:auto;max-height:40%;padding:0 14px 6px;border-bottom:1px solid var(--line)}
+.cbar,.sh{display:flex;justify-content:space-between;font-size:12px;color:var(--mut);margin:6px 0 4px}
+.cbar a,.sh a{color:var(--acc);cursor:pointer;margin-left:10px}
+.sh b{font-weight:600}
+.cs{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);border-radius:999px;padding:3px 9px;cursor:pointer;font-size:13px;user-select:none;display:flex;gap:5px;align-items:center}
 .chip i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.chip small{color:var(--mut)}
 .chip.off{opacity:.4}
 #rbox{display:none;padding:0 14px 8px;font-size:13px}
 #rbox .row{display:flex;gap:6px;margin-bottom:8px}
+#rbox label{display:flex;gap:6px;align-items:center;margin:0 0 8px;color:var(--mut)}
 .legend{height:8px;border-radius:4px;background:linear-gradient(90deg,hsl(0,70%,42%),hsl(60,70%,42%),hsl(120,70%,42%))}
 .lg{display:flex;justify-content:space-between;color:var(--mut);margin:2px 0 6px}
 details{color:var(--mut)}details table{width:100%;margin-top:4px}details td{padding:1px 0}
-#status{padding:0 14px 8px;color:var(--mut);font-size:13px}
+#status{padding:8px 14px;color:var(--mut);font-size:13px}
 #list{overflow:auto;flex:1;border-top:1px solid var(--line)}
 .item{padding:10px 14px;border-bottom:1px solid var(--line);cursor:pointer}
 .item:hover{background:rgba(127,127,127,.1)}
 .item b{display:block}.item span{color:var(--mut);font-size:13px}
 .badge{display:inline-block;min-width:34px;text-align:center;border-radius:6px;color:#fff;font-weight:600;padding:1px 6px;margin-right:6px}
-.bar{height:6px;background:#e5e5e8;border-radius:3px;overflow:hidden}.bar i{display:block;height:100%}
-.leaflet-popup-content{color:#1c1c1e}
+.badge.big{font-size:30px;line-height:1.2;padding:6px 16px;border-radius:12px;margin:0}
+.bar{height:6px;background:rgba(127,127,127,.25);border-radius:3px;overflow:hidden}.bar i{display:block;height:100%}
 #map{height:100%}
-@media(max-width:760px){#app{grid-template-columns:1fr;grid-template-rows:50% 50%}#map{order:-1}#side{border-right:0}}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:rgba(0,0,0,.82);color:#fff;padding:8px 14px;border-radius:8px;font-size:13px;z-index:1500;display:none;max-width:90%}
+
+/* окно с информацией */
+#modal{position:fixed;inset:0;z-index:2000;display:none;background:rgba(0,0,0,.5);align-items:center;justify-content:center;padding:16px}
+#modal.show{display:flex}
+#mp{position:relative;background:var(--bg);color:var(--fg);border-radius:14px;width:100%;max-width:580px;max-height:100%;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+#mh{position:sticky;top:0;z-index:1;background:var(--bg);padding:16px 52px 12px 20px;border-bottom:1px solid var(--line)}
+#mh h2{margin:0;font-size:19px;line-height:1.25}
+#mh .sub{color:var(--mut);font-size:13px;margin-top:3px}
+#mx{position:absolute;top:10px;right:10px;z-index:2;width:34px;height:34px;border:0;border-radius:50%;background:rgba(127,127,127,.18);color:var(--fg);font-size:22px;line-height:1;cursor:pointer}
+#mb{padding:6px 20px 20px}
+#mb h3{margin:18px 0 6px;font-size:14px}
+.score{display:flex;gap:14px;align-items:center;margin:12px 0 4px}
+.score small{color:var(--mut)}
+.cmp{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0}
+.cmp .cl{font-size:13px;color:var(--mut);margin-bottom:6px}
+.cmp .cr{font-size:12px;color:var(--mut);margin-top:6px}
+.pl{display:inline-block;padding:5px 11px;border-radius:999px;font-weight:600;font-size:14px;margin:0 6px 4px 0}
+.pl.g{background:rgba(34,197,94,.16);color:var(--good)}
+.pl.r{background:rgba(239,68,68,.16);color:var(--bad)}
+.kv{width:100%;border-collapse:collapse;font-size:14px}
+.kv th{text-align:left;font-weight:400;color:var(--mut);padding:5px 12px 5px 0;vertical-align:top;width:38%}
+.kv td{padding:5px 0;word-break:break-word}
+.kv a,.act a{color:var(--acc)}
+.pr{margin-top:8px;font-size:13px}
+.pr .t{display:flex;justify-content:space-between;gap:10px;margin-bottom:2px}
+.pr .t span:last-child{color:var(--mut);white-space:nowrap}
+.act{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 8px}
+.act button,.act a{padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);font-size:14px;cursor:pointer;text-decoration:none}
+.act button.main{background:var(--acc);border-color:var(--acc);color:#fff}
+#mb details{margin-top:10px}#mb summary{cursor:pointer}
+@media(max-width:760px){
+ #app{grid-template-columns:1fr;grid-template-rows:50% 50%}#map{order:-1}#side{border-right:0}
+ #modal{padding:0;align-items:flex-end}
+ #mp{max-width:none;max-height:92%;border-radius:14px 14px 0 0}
+}
 </style>
 </head>
 <body>
@@ -51,9 +92,10 @@ details{color:var(--mut)}details table{width:100%;margin-top:4px}details td{padd
     <select id="kind"><option value="all">Все дома</option><option value="apt">Многоэтажки</option><option value="priv">Частный сектор и низкие</option></select>
     <select id="sort"><option value="desc">Лучшие сверху</option><option value="asc">Худшие сверху</option></select>
    </div>
+   <label><input type="checkbox" id="noaddr"> Показывать в списке дома без адреса</label>
    <div class="legend"></div><div class="lg"><span>0</span><span>балл</span><span>100</span></div>
    <details><summary>Как считается балл</summary>
-    <p>За каждую категорию дом получает максимум баллов, если объект рядом, и 0, если он далеко. Между этим баллы убывают плавно. Расстояние по прямой.</p>
+    <p>За каждую категорию дом получает максимум баллов, если объект рядом, и 0, если он далеко. Между этим баллы убывают плавно. Расстояние по прямой. Затем вычитаются штрафы за близость железной дороги, промзон и магистралей (расстояние до ближайшей точки их границы или оси).</p>
     <table id="wt"></table>
    </details>
   </div>
@@ -62,201 +104,476 @@ details{color:var(--mut)}details table{width:100%;margin-top:4px}details td{padd
  </aside>
  <div id="map"></div>
 </div>
+
+<div id="modal"><div id="mp"><button id="mx" aria-label="Закрыть">×</button><div id="mh"></div><div id="mb"></div></div></div>
+<div id="toast"></div>
+
 <script>
-const CATS={
- cafe:{n:'Кафе',c:'#e67e22',q:'["amenity"="cafe"]'},
- restaurant:{n:'Рестораны',c:'#c0392b',q:'["amenity"="restaurant"]'},
- bar:{n:'Бары',c:'#8e44ad',q:'["amenity"~"^(bar|pub)$"]'},
- fastfood:{n:'Фастфуд',c:'#d35400',q:'["amenity"="fast_food"]'},
- mall:{n:'ТЦ',c:'#16a085',q:'["shop"="mall"]'},
- super:{n:'Магазины',c:'#27ae60',q:'["shop"~"^(supermarket|convenience)$"]'},
- pharmacy:{n:'Аптеки',c:'#2ecc71',q:'["amenity"="pharmacy"]'},
- bank:{n:'Банки',c:'#2980b9',q:'["amenity"~"^(bank|atm)$"]'},
- school:{n:'Школы',c:'#f1c40f',q:'["amenity"="school"]'},
- kinder:{n:'Детские сады',c:'#e1b12c',q:'["amenity"="kindergarten"]'},
- health:{n:'Медицина',c:'#e84393',q:'["amenity"~"^(hospital|clinic|doctors)$"]'},
- stop:{n:'Остановки',c:'#34495e',q:'["highway"="bus_stop"]'},
- park:{n:'Парки',c:'#1e8449',q:'["leisure"="park"]'}
-};
+/* ---------- категории заведений ---------- */
+// [ключ, название, условия OSM (key=val1|val2), по умолчанию выключена]
+const SEC=[
+ {n:'Еда',h:25,i:[
+  ['cafe','Кафе','amenity=cafe'],
+  ['restaurant','Рестораны','amenity=restaurant'],
+  ['bar','Бары и пабы','amenity=bar|pub'],
+  ['fastfood','Фастфуд','amenity=fast_food'],
+  ['bakery','Пекарни и кондитерские','shop=bakery|pastry|confectionery'],
+  ['icecream','Мороженое','amenity=ice_cream']]},
+ {n:'Магазины',h:140,i:[
+  ['super','Супермаркеты и магазины у дома','shop=supermarket|convenience'],
+  ['grocer','Мясо, овощи, рыба','shop=butcher|greengrocer|seafood|deli|farm'],
+  ['market','Рынки','amenity=marketplace'],
+  ['mall','ТЦ','shop=mall'],
+  ['clothes','Одежда и обувь','shop=clothes|shoes|bag|jewelry'],
+  ['elec','Электроника','shop=electronics|computer|mobile_phone'],
+  ['hardware','Стройка, дом, мебель','shop=hardware|doityourself|paint|furniture|houseware'],
+  ['beauty','Косметика и бытовая химия','shop=cosmetics|chemist|perfumery'],
+  ['books','Книги и канцтовары','shop=books|stationery'],
+  ['pet','Зоомагазины','shop=pet'],
+  ['flowers','Цветы','shop=florist'],
+  ['alcohol','Алкоголь','shop=alcohol|wine']]},
+ {n:'Здоровье',h:335,i:[
+  ['pharmacy','Аптеки','amenity=pharmacy'],
+  ['health','Больницы и поликлиники','amenity=hospital|clinic|doctors'],
+  ['dentist','Стоматология','amenity=dentist'],
+  ['vet','Ветеринарные клиники','amenity=veterinary']]},
+ {n:'Образование',h:48,i:[
+  ['school','Школы','amenity=school'],
+  ['kinder','Детские сады','amenity=kindergarten'],
+  ['univ','Колледжи и университеты','amenity=university|college'],
+  ['courses','Курсы и творческие школы','amenity=language_school|music_school|driving_school'],
+  ['library','Библиотеки','amenity=library']]},
+ {n:'Услуги',h:215,i:[
+  ['bank','Банки','amenity=bank'],
+  ['atm','Банкоматы','amenity=atm'],
+  ['post','Почта','amenity=post_office'],
+  ['hair','Парикмахерские и салоны','shop=hairdresser|beauty'],
+  ['laundry','Прачечные и химчистки','shop=laundry|dry_cleaning'],
+  ['gov','Администрация и суды',['amenity=townhall|courthouse','office=government']],
+  ['police','Полиция','amenity=police'],
+  ['fire','Пожарные части','amenity=fire_station'],
+  ['toilets','Туалеты','amenity=toilets']]},
+ {n:'Транспорт',h:205,i:[
+  ['stop','Остановки (авто- и трамвай)',['highway=bus_stop','railway=tram_stop']],
+  ['station','Вокзалы и станции',['railway=station|halt','amenity=bus_station']],
+  ['fuel','АЗС','amenity=fuel'],
+  ['charge','Зарядки для электромобилей','amenity=charging_station'],
+  ['carwash','Автомойки','amenity=car_wash'],
+  ['carrepair','Автосервисы и запчасти','shop=car_repair|car_parts|tyres'],
+  ['parking','Парковки','amenity=parking',1]]},
+ {n:'Отдых и культура',h:120,i:[
+  ['park','Парки','leisure=park'],
+  ['playground','Детские площадки','leisure=playground'],
+  ['sport','Спорт и фитнес','leisure=fitness_centre|sports_centre|stadium|swimming_pool|ice_rink'],
+  ['cinema','Кинотеатры','amenity=cinema'],
+  ['theatre','Театры и дома культуры','amenity=theatre|arts_centre'],
+  ['museum','Музеи и галереи','tourism=museum|gallery'],
+  ['club','Клубы и казино','amenity=nightclub|casino'],
+  ['hotel','Гостиницы','tourism=hotel|hostel|guest_house|motel|apartment'],
+  ['attraction','Достопримечательности','tourism=attraction|viewpoint'],
+  ['monument','Памятники и мемориалы','historic=monument|memorial'],
+  ['fountain','Фонтаны','amenity=fountain'],
+  ['worship','Храмы и церкви','amenity=place_of_worship'],
+  ['cemetery','Кладбища',['landuse=cemetery','amenity=grave_yard']]]}
+];
+const CATS={},OFF=new Set();
+SEC.forEach(s=>s.i.forEach(([k,n,f,off],j)=>{
+ CATS[k]={n,sec:s.n,c:`hsl(${(s.h+j*13)%360},65%,44%)`,
+  f:[].concat(f).map(x=>{const [key,v]=x.split('=');return {key,vals:v.split('|')}})};
+ if(off)OFF.add(k);
+}));
+
 // группы рейтинга: w — максимум баллов (сумма 100), d0 — расстояние полного балла, d1 — где балл падает до 0 (метры)
 const G=[
  {n:'Остановки',w:20,d0:150,d1:600,cats:['stop']},
- {n:'Магазины',w:20,d0:150,d1:700,cats:['super']},
+ {n:'Магазины',w:20,d0:150,d1:700,cats:['super','grocer','market']},
  {n:'Школы',w:10,d0:300,d1:1000,cats:['school']},
  {n:'Детские сады',w:10,d0:250,d1:800,cats:['kinder']},
  {n:'Аптеки',w:10,d0:300,d1:1000,cats:['pharmacy']},
  {n:'Медицина',w:8,d0:500,d1:2000,cats:['health']},
  {n:'Кафе и бары',w:8,d0:300,d1:1000,cats:['cafe','restaurant','bar','fastfood']},
  {n:'Парки',w:8,d0:300,d1:1000,cats:['park']},
- {n:'Банки',w:4,d0:400,d1:1500,cats:['bank']},
+ {n:'Банки и банкоматы',w:4,d0:400,d1:1500,cats:['bank','atm']},
  {n:'ТЦ',w:2,d0:500,d1:2000,cats:['mall']}
 ];
+// штрафы: w — максимальный минус, d0 — расстояние полного штрафа, d1 — где штраф исчезает
+const NG=[
+ {key:'r',n:'Железная дорога',w:6,d0:80,d1:300},
+ {key:'i',n:'Промзоны',w:6,d0:50,d1:250},
+ {key:'m',n:'Магистрали',w:6,d0:30,d1:120}
+];
+let NU={r:[],i:[],m:[]};
+
 const AREA='area["boundary"="administrative"]["name"="Барановичи"]->.a;';
 const FALLBACK='(53.08,25.93,53.18,26.10)';
 const BRE='^(residential|apartments|house|detached|dormitory|terrace)$';
 const EPS=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
 const $=id=>document.getElementById(id);
-const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const map=L.map('map').setView([53.1327,26.0139],13);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
 const cv=L.canvas({padding:.5});
-let places=[],layers={},on=new Set(Object.keys(CATS)),H=[],mode='places',busy=false;
+let places=[],layers={},on=new Set(Object.keys(CATS).filter(k=>!OFF.has(k))),H=[],mode='places',sel=null;
+let SA=[],SK={apt:[],priv:[]};
 const houseLayer=L.layerGroup(),poly=L.layerGroup();
 
+/* ---------- Overpass ---------- */
 async function overpass(q){
+ let last;
  for(const ep of EPS){
-  try{const r=await fetch(ep,{method:'POST',body:'data='+encodeURIComponent(q)});
-   if(r.ok)return await r.json();}catch(e){}
+  try{const r=await fetch(ep,{method:'POST',body:'data='+encodeURIComponent(q),signal:AbortSignal.timeout(110000)});
+   if(r.ok)return await r.json();last=new Error('HTTP '+r.status)}catch(e){last=e}
  }
- throw new Error('Overpass недоступен');
+ throw new Error('Overpass недоступен'+(last?' ('+last.message+')':''));
 }
-function catOf(t){
- for(const k in CATS){
-  const m=[...CATS[k].q.matchAll(/\["(\w+)"(=|~)"([^"]+)"\]/g)][0];
-  const re=new RegExp(m[2]=='='?'^'+m[3]+'$':m[3]);
-  if(t[m[1]]&&re.test(t[m[1]]))return k;
- }
+// запрос внутри города; если граница не найдена — по запасному прямоугольнику
+async function ovQ(sels,out,timeout){
+ let d;
+ try{d=await overpass(`[out:json][timeout:${timeout}];${AREA}(${sels.map(s=>s+'(area.a);').join('')});${out};`);if(!d.elements.length)throw 0}
+ catch(e){d=await overpass(`[out:json][timeout:${timeout}];(${sels.map(s=>s+FALLBACK+';').join('')});${out};`)}
+ return d;
 }
+const cget=(key,ttl)=>{try{const c=JSON.parse(localStorage.getItem(key)||'null');if(c&&Date.now()-c.t<ttl)return c.d}catch(e){}return null};
+const cset=(key,d)=>{try{localStorage.setItem(key,JSON.stringify({t:Date.now(),d}))}catch(e){}};
+
 const addr=t=>[t['addr:street'],t['addr:housenumber']].filter(Boolean).join(', ');
+const fullAddr=t=>{const a=addr(t);return a?[t['addr:city']||'Барановичи',a].join(', '):''};
 const kindOf=(b,lv)=>(b==='apartments'||lv>=4)?'apt':'priv';
+const pick=(t,fn)=>{const o={};for(const k in t)if(fn(k))o[k]=t[k];return o};
+const pruneP=t=>pick(t,k=>!/^(source|note|fixme|check_date|created_by|survey|int_name|old_name|alt_name|official_name|wikidata|wikipedia|branch:|brand:|operator:|opening_hours:)/i.test(k)&&!(k.startsWith('name:')&&k!='name:ru'&&k!='name:be'));
+const pruneH=t=>pick(t,k=>/^(building|addr:|name|start_date|roof:shape|roof:material|heating|description|operator|height|ref|construction)/.test(k));
+
+function catOf(t){
+ for(const k in CATS)if(CATS[k].f.some(c=>t[c.key]&&c.vals.includes(t[c.key])))return k;
+}
+const selOf=c=>c.vals.length==1?`["${c.key}"="${c.vals[0]}"]`:`["${c.key}"~"^(${c.vals.join('|')})$"]`;
 
 /* ---------- данные ---------- */
 async function loadPlaces(){
- const key='bar_places_v2';
- try{const c=JSON.parse(localStorage.getItem(key)||'null');if(c&&Date.now()-c.t<864e5)return c.d}catch(e){}
- const body=Object.values(CATS).map(v=>`nwr${v.q}`);
- let d;
- try{d=await overpass(`[out:json][timeout:60];${AREA}(${body.map(b=>b+'(area.a);').join('')});out center tags;`);
-  if(!d.elements.length)throw 0}
- catch(e){d=await overpass(`[out:json][timeout:60];(${body.map(b=>b+FALLBACK+';').join('')});out center tags;`)}
- const out=d.elements.map(e=>{const t=e.tags||{},k=catOf(t),lat=e.lat??e.center?.lat,lon=e.lon??e.center?.lon;
-  return k&&lat?{k,lat,lon,name:t.name||CATS[k].n,addr:addr(t),hours:t.opening_hours,phone:t.phone||t['contact:phone'],web:t.website||t['contact:website']}:null}).filter(Boolean);
- try{localStorage.setItem(key,JSON.stringify({t:Date.now(),d:out}))}catch(e){}
- return out;
+ const key='bar_places_v3';
+ let out=cget(key,864e5);
+ if(!out){
+  const sels=[];for(const k in CATS)CATS[k].f.forEach(c=>sels.push('nwr'+selOf(c)));
+  const d=await ovQ(sels,'out center tags',120);
+  out=d.elements.map(e=>{const t=e.tags||{},k=catOf(t),lat=e.lat??e.center?.lat,lon=e.lon??e.center?.lon;
+   return k&&lat!=null?{k,lat:+lat.toFixed(6),lon:+lon.toFixed(6),id:e.id,ty:e.type,t:pruneP(t)}:null}).filter(Boolean);
+  cset(key,out);
+ }
+ return out.map(r=>{const nm=r.t.name||r.t['name:ru'];return {...r,name:nm||CATS[r.k].n,named:!!nm,addr:addr(r.t)}});
 }
 async function loadHouses(){
- const key='bar_houses_v1';
- try{const c=JSON.parse(localStorage.getItem(key)||'null');if(c&&Date.now()-c.t<6048e5)return c.d}catch(e){}
- const f=`way["building"~"${BRE}"]`;
- let d;
- try{d=await overpass(`[out:json][timeout:120];${AREA}${f}(area.a);out center tags;`);if(!d.elements.length)throw 0}
- catch(e){d=await overpass(`[out:json][timeout:120];${f}${FALLBACK};out center tags;`)}
- const out=d.elements.filter(e=>e.center).map(e=>{const t=e.tags,lv=parseInt(t['building:levels'])||0;
-  return {lat:+e.center.lat.toFixed(6),lon:+e.center.lon.toFixed(6),a:addr(t),lv,k:kindOf(t.building,lv)}});
- try{localStorage.setItem(key,JSON.stringify({t:Date.now(),d:out}))}catch(e){}
+ const key='bar_houses_v2';
+ let out=cget(key,6048e5);
+ if(!out){
+  const d=await ovQ([`way["building"~"${BRE}"]`],'out center tags',120);
+  out=d.elements.filter(e=>e.center).map(e=>({id:e.id,lat:+e.center.lat.toFixed(6),lon:+e.center.lon.toFixed(6),t:pruneH(e.tags||{})}));
+  cset(key,out);
+ }
+ return out.map(r=>mkHouse(r.id,r.lat,r.lon,r.t));
+}
+function mkHouse(id,lat,lon,t,full){
+ const lv=parseInt(t['building:levels'])||0;
+ return {id,lat,lon,t:pruneH(t),tags:full,lv,k:kindOf(t.building,lv),a:addr(t)};
+}
+// ж/д, промзоны и магистрали: точки вдоль линий и границ (шаг ~40 м)
+function dens(g,out,step=40){
+ for(let i=0;i<g.length;i++){
+  const a=g[i];out.push(+a.lat.toFixed(5),+a.lon.toFixed(5));
+  const b=g[i+1];if(!b)break;
+  const d=Math.hypot((b.lon-a.lon)*C,b.lat-a.lat)*K,n=Math.floor(d/step);
+  for(let j=1;j<=n;j++){const f=j/(n+1);out.push(+(a.lat+(b.lat-a.lat)*f).toFixed(5),+(a.lon+(b.lon-a.lon)*f).toFixed(5))}
+ }
+}
+async function loadNuis(){
+ const key='bar_nuis_v1';
+ let out=cget(key,6048e5);
+ if(!out){
+  const d=await ovQ(['way["railway"="rail"][!"service"]','way["landuse"~"^(industrial|railway)$"]','way["highway"~"^(trunk|primary|secondary)$"]'],'out geom tags',120);
+  out={r:[],i:[],m:[]};
+  d.elements.forEach(e=>{const g=e.geometry;if(!g||g.length<2)return;const t=e.tags||{};
+   dens(g,t.railway||t.landuse==='railway'?out.r:t.landuse?out.i:out.m)});
+  cset(key,out);
+ }
  return out;
 }
 
 /* ---------- рейтинг ---------- */
 const K=111320,C=Math.cos(53.13*Math.PI/180);
 function buildGroups(){G.forEach(g=>g.pts=places.filter(p=>g.cats.includes(p.k)))}
+function nearD(arr,lat,lon){
+ let best=1e18;
+ for(let i=0;i<arr.length;i+=2){const dx=(arr[i+1]-lon)*C,dy=arr[i]-lat,d=dx*dx+dy*dy;if(d<best)best=d}
+ return best===1e18?null:Math.sqrt(best)*K;
+}
+const lin=(d,g)=>d==null?0:Math.max(0,Math.min(1,(g.d1-d)/(g.d1-g.d0)))*g.w;
 function rate(lat,lon,det){
- let tot=0;const parts=[];
+ let pos=0,pen=0;const parts=[],neg=[];
  for(const g of G){
   let best=1e18,bp=null;
   for(const p of g.pts){const dx=(p.lon-lon)*C,dy=p.lat-lat,d=dx*dx+dy*dy;if(d<best){best=d;bp=p}}
-  const d=bp?Math.sqrt(best)*K:null;
-  const s=d==null?0:Math.max(0,Math.min(1,(g.d1-d)/(g.d1-g.d0)))*g.w;
-  tot+=s;
-  if(det)parts.push({n:g.n,w:g.w,d,pts:s,nm:bp&&bp.name!==CATS[bp.k].n?bp.name:''});
+  const d=bp?Math.sqrt(best)*K:null,s=lin(d,g);
+  pos+=s;
+  if(det)parts.push({n:g.n,w:g.w,d,pts:s,nm:bp&&bp.named?bp.name:''});
  }
- return {total:tot,parts};
+ for(const g of NG){
+  const d=nearD(NU[g.key],lat,lon),s=lin(d,g);
+  pen+=s;
+  if(det)neg.push({n:g.n,w:g.w,d,pts:s});
+ }
+ return {total:Math.max(0,Math.min(100,pos-pen)),pos,pen,parts,neg};
 }
 const col=s=>`hsl(${Math.round(Math.max(0,Math.min(1,(s-20)/70))*120)},70%,42%)`;
 const fmtD=d=>d<1000?Math.round(d)+' м':(d/1000).toFixed(1)+' км';
-function houseHTML(h){
- const r=rate(h.lat,h.lon,true);
- return `<div style="min-width:240px"><b>${esc(h.a||'Дом без адреса')}</b><br>
- <span style="color:#666">${h.lv?h.lv+' эт. · ':''}рейтинг</span> <span class="badge" style="background:${col(r.total)}">${Math.round(r.total)}</span>/100`+
- r.parts.map(p=>`<div style="margin-top:6px;font-size:12px;display:flex;justify-content:space-between;gap:8px"><span>${p.n}${p.nm?' · '+esc(p.nm):''}</span><span>${p.d==null?'нет данных':fmtD(p.d)} · ${p.pts.toFixed(1)}/${p.w}</span></div><div class="bar"><i style="width:${p.pts/p.w*100}%;background:${col(20+p.pts/p.w*70)}"></i></div>`).join('')+'</div>';
+const fp=v=>{const r=Math.round(v*10)/10;return Number.isInteger(r)?String(r):r.toFixed(1)};
+
+// сравнение с остальными домами
+function buildStats(){
+ const f=a=>a.map(h=>h.s).sort((x,y)=>x-y);
+ SA=f(H);SK={apt:f(H.filter(h=>h.k=='apt')),priv:f(H.filter(h=>h.k=='priv'))};
 }
-const openHouse=h=>L.popup().setLatLng([h.lat,h.lon]).setContent(houseHTML(h)).openOn(map);
+function cmp(arr,s){
+ const n=arr.length;if(!n)return null;
+ let lo=0,hi=n;while(lo<hi){const m=(lo+hi)>>1;arr[m]<s-1e-9?lo=m+1:hi=m}
+ const lt=lo;hi=n;while(lo<hi){const m=(lo+hi)>>1;arr[m]<=s+1e-9?lo=m+1:hi=m}
+ return {n,better:lt/n*100,worse:(n-lo)/n*100,rank:n-lo+1};
+}
+
+/* ---------- дома на карте ---------- */
 const rad=()=>{const z=map.getZoom();return z<=13?2:z==14?3:z==15?4:z==16?6:7};
 function drawHouses(){
  houseLayer.clearLayers();
  const f=$('kind').value;
  H.forEach(h=>{if(f!=='all'&&h.k!==f)return;
   const m=L.circleMarker([h.lat,h.lon],{renderer:cv,radius:rad(),stroke:false,fillColor:col(h.s),fillOpacity:.85});
-  m.on('click',()=>openHouse(h));h.m=m;houseLayer.addLayer(m)});
+  m.on('click',e=>{L.DomEvent.stopPropagation(e);showHouse(h)});houseLayer.addLayer(m)});
  list();
 }
+let polyData=[],polyBox=null,polyTimer=null,polyBusy=false,polyAgain=false,toastT=null;
+function toast(msg,ms){
+ const e=$('toast');clearTimeout(toastT);e.textContent=msg||'';e.style.display=msg?'block':'none';
+ if(msg&&ms)toastT=setTimeout(()=>e.style.display='none',ms);
+}
+function schedulePoly(){clearTimeout(polyTimer);polyTimer=setTimeout(runPoly,250)}
+async function runPoly(){
+ if(polyBusy){polyAgain=true;return}
+ polyBusy=true;
+ try{do{polyAgain=false;await loadPoly()}while(polyAgain)}finally{polyBusy=false}
+}
 async function loadPoly(){
- if(busy)return;busy=true;poly.clearLayers();
- const b=map.getBounds(),bb=`(${b.getSouth()},${b.getWest()},${b.getNorth()},${b.getEast()})`,f=$('kind').value;
+ if(mode!='rate'||map.getZoom()<17)return;
+ const vb=map.getBounds();
+ if(polyBox&&polyBox.contains(vb))return;
+ const b=vb.pad(.5),bb=`(${b.getSouth()},${b.getWest()},${b.getNorth()},${b.getEast()})`;
+ toast('Загружаю контуры зданий…');
  try{
   const d=await overpass(`[out:json][timeout:30];way["building"~"${BRE}"]${bb};out geom tags;`);
-  d.elements.forEach(e=>{if(!e.geometry)return;const t=e.tags,lv=parseInt(t['building:levels'])||0,k=kindOf(t.building,lv);
-   if(f!=='all'&&f!==k)return;
-   const ll=e.geometry.map(g=>[g.lat,g.lon]),c=L.latLngBounds(ll).getCenter(),h={lat:c.lat,lon:c.lng,a:addr(t),lv,k};
-   h.s=rate(h.lat,h.lon).total;
-   L.polygon(ll,{color:'#333',weight:.8,fillColor:col(h.s),fillOpacity:.75}).on('click',()=>openHouse(h)).addTo(poly)});
- }catch(e){}
- busy=false;
+  polyData=d.elements.filter(e=>e.geometry).map(e=>{
+   const ll=e.geometry.map(g=>[g.lat,g.lon]),c=L.latLngBounds(ll).getCenter(),t=e.tags||{};
+   const h=mkHouse(e.id,c.lat,c.lng,t,t);h.s=rate(h.lat,h.lon).total;return {ll,h}});
+  polyBox=b;renderPoly();toast('');
+ }catch(e){toast('Не удалось загрузить контуры зданий: '+e.message,6000)}
+}
+function renderPoly(){
+ poly.clearLayers();const f=$('kind').value;
+ polyData.forEach(({ll,h})=>{if(f!=='all'&&f!==h.k)return;
+  L.polygon(ll,{color:'#333',weight:.8,fillColor:col(h.s),fillOpacity:.75})
+   .on('click',e=>{L.DomEvent.stopPropagation(e);showHouse(h)}).addTo(poly)});
 }
 
-/* ---------- заведения ---------- */
+/* ---------- заведения на карте ---------- */
 function draw(){
  Object.values(layers).forEach(l=>map.removeLayer(l));layers={};
  for(const k of on){
   layers[k]=L.layerGroup(places.filter(p=>p.k==k).map(p=>{
-   const m=L.circleMarker([p.lat,p.lon],{radius:6,color:'#fff',weight:1.5,fillColor:CATS[k].c,fillOpacity:.95});
-   m.bindPopup(popup(p));p.m=m;return m}));
+   const m=L.circleMarker([p.lat,p.lon],{renderer:cv,radius:6,color:'#fff',weight:1.5,fillColor:CATS[k].c,fillOpacity:.95});
+   m.on('click',e=>{L.DomEvent.stopPropagation(e);showPlace(p)});p.m=m;return m}));
  }
  syncLayers();list();
-}
-function popup(p){
- return `<b>${esc(p.name)}</b><br>${CATS[p.k].n}${p.addr?'<br>'+esc(p.addr):''}${p.hours?'<br>🕒 '+esc(p.hours):''}${p.phone?'<br>📞 '+esc(p.phone):''}${p.web&&/^https?:/.test(p.web)?`<br><a href="${esc(p.web)}" target="_blank" rel="noopener">сайт</a>`:''}`;
 }
 function syncLayers(){
  const r=mode=='rate',z=map.getZoom()>=17;
  Object.values(layers).forEach(l=>r?map.removeLayer(l):map.addLayer(l));
  (r&&!z)?map.addLayer(houseLayer):map.removeLayer(houseLayer);
- if(r&&z){map.addLayer(poly);loadPoly()}else map.removeLayer(poly);
+ if(r&&z){map.addLayer(poly);schedulePoly()}else{map.removeLayer(poly);toast('')}
 }
+function setSel(o){
+ clearSel();
+ sel=L.circleMarker([o.lat,o.lon],{radius:14,color:'#2563eb',weight:3,fillOpacity:0,interactive:false}).addTo(map);
+}
+function clearSel(){if(sel){map.removeLayer(sel);sel=null}}
+
+/* ---------- окно с информацией ---------- */
+const BT={apartments:'Многоквартирный дом',residential:'Жилое здание',house:'Частный дом',detached:'Отдельный дом',dormitory:'Общежитие',terrace:'Таунхаус / блокированный дом'};
+const YN={yes:'да',no:'нет',limited:'частично',only:'только'};
+const yn=v=>v?esc(YN[v]||v):'';
+const row=(k,v)=>v?`<tr><th>${k}</th><td>${v}</td></tr>`:'';
+const url=u=>/^https?:\/\//i.test(u)?u:'https://'+u;
+const link=u=>`<a href="${esc(url(u))}" target="_blank" rel="noopener">${esc(u.replace(/^https?:\/\/(www\.)?/i,'').replace(/\/$/,''))}</a>`;
+const tagTable=t=>{const e=Object.entries(t||{});
+ return e.length?`<details><summary>Все теги OSM (${e.length})</summary><table class="kv">${e.map(([k,v])=>`<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</table></details>`:''};
+function openModal(title,sub,body){
+ $('mh').innerHTML=`<h2>${title}</h2><div class="sub">${sub||''}</div>`;
+ $('mb').innerHTML=body;$('modal').classList.add('show');$('mp').scrollTop=0;
+}
+function closeModal(){$('modal').classList.remove('show')}
+function actions(o,ty){
+ const ll=o.lat.toFixed(6)+', '+o.lon.toFixed(6);
+ return `<div class="act"><button class="main" id="bmap">Показать на карте</button>`+
+  `<a href="https://www.openstreetmap.org/${ty}/${o.id}" target="_blank" rel="noopener">OpenStreetMap</a>`+
+  `<a href="https://www.google.com/maps/dir/?api=1&destination=${o.lat},${o.lon}" target="_blank" rel="noopener">Маршрут</a>`+
+  `<button id="bcp">Копировать координаты</button></div>`+
+  `<table class="kv">${row('Координаты',ll)}</table>`;
+}
+function wire(o){
+ $('bmap').onclick=()=>{closeModal();map.setView([o.lat,o.lon],Math.max(map.getZoom(),17))};
+ $('bcp').onclick=()=>{
+  const s=o.lat.toFixed(6)+', '+o.lon.toFixed(6);
+  (navigator.clipboard?navigator.clipboard.writeText(s):Promise.reject()).then(()=>toast('Координаты скопированы',1800),()=>toast(s,4000));
+ };
+}
+function showPlace(p){
+ setSel(p);
+ const t=p.t||{},c=CATS[p.k];
+ const phones=(t.phone||t['contact:phone']||'').split(/[;,]/).map(s=>s.trim()).filter(Boolean)
+  .map(s=>`<a href="tel:${esc(s.replace(/[^\d+]/g,''))}">${esc(s)}</a>`).join('<br>');
+ const mail=t.email||t['contact:email'],web=t.website||t['contact:website'];
+ const soc=['vk','facebook','instagram','telegram','youtube','ok'].map(n=>t['contact:'+n]?`${n}: ${/^(https?:\/\/|[\w.-]+\.\w{2,}\/)/i.test(t['contact:'+n])?link(t['contact:'+n]):esc(t['contact:'+n])}`:'').filter(Boolean).join('<br>');
+ const body=`<table class="kv">`+
+  row('Категория',esc(c.n)+' <small style="color:var(--mut)">('+esc(c.sec)+')</small>')+
+  row('Адрес',esc(fullAddr(t)))+
+  row('Район',esc(t['addr:suburb']||t['addr:district']))+
+  row('Часы работы',t.opening_hours?esc(t.opening_hours).replace(/;\s*/g,'<br>'):'')+
+  row('Телефон',phones)+
+  row('Эл. почта',mail?`<a href="mailto:${esc(mail)}">${esc(mail)}</a>`:'')+
+  row('Сайт',web?link(web):'')+
+  row('Соцсети',soc)+
+  row('Кухня',esc((t.cuisine||'').replace(/;/g,', ')))+
+  row('Бренд',esc(t.brand))+
+  row('Оператор',esc(t.operator))+
+  row('Описание',esc(t.description))+
+  row('Этаж',esc(t.level))+
+  row('Wi-Fi',yn(t.internet_access))+
+  row('С собой',yn(t.takeaway))+
+  row('Доставка',yn(t.delivery))+
+  row('Летняя веранда',yn(t.outdoor_seating))+
+  row('Доступно для инвалидов',yn(t.wheelchair))+
+  row('Мест',esc(t.capacity))+
+  row('Платно',yn(t.fee))+
+  `</table>`+actions(p,p.ty)+tagTable(t);
+ openModal(esc(p.name),esc(c.n)+(p.addr?' · '+esc(p.addr):''),body);wire(p);
+}
+function cmpBlock(c,label){
+ return c?`<div class="cmp"><div class="cl">${label} (${c.n} шт.)</div>`+
+  `<span class="pl g">Лучше ${fp(c.better)}% домов</span><span class="pl r">Хуже ${fp(c.worse)}% домов</span>`+
+  `<div class="cr">Место ${c.rank} из ${c.n}</div></div>`:'';
+}
+function showHouse(h){
+ setSel(h);
+ const r=rate(h.lat,h.lon,true),t=h.tags||h.t||{};
+ const kn=h.k=='apt'?'Многоэтажка':'Частный сектор / низкий дом';
+ const c1=cmp(SA,r.total),c2=cmp(SK[h.k],r.total);
+ const pos=r.parts.map(p=>`<div class="pr"><div class="t"><span>${esc(p.n)}${p.nm?' · '+esc(p.nm):''}</span><span>${p.d==null?'нет данных':fmtD(p.d)} · ${p.pts.toFixed(1)}/${p.w}</span></div><div class="bar"><i style="width:${p.pts/p.w*100}%;background:${col(20+p.pts/p.w*70)}"></i></div></div>`).join('');
+ const neg=r.neg.map(p=>`<div class="pr"><div class="t"><span>${esc(p.n)}</span><span>${p.d==null?'нет данных':fmtD(p.d)} · ${p.pts>0?'−'+p.pts.toFixed(1):'0'} (макс. −${p.w})</span></div><div class="bar"><i style="width:${p.pts/p.w*100}%;background:var(--bad)"></i></div></div>`).join('');
+ const body=`<div class="score"><span class="badge big" style="background:${col(r.total)}">${Math.round(r.total)}</span><div>из 100<br><small>${kn}${h.lv?' · '+h.lv+' эт.':''}</small></div></div>`+
+  cmpBlock(c1,'Среди всех домов')+cmpBlock(c2,h.k=='apt'?'Среди многоэтажек':'Среди частных и низких домов')+
+  `<h3>Сведения о доме</h3><table class="kv">`+
+  row('Адрес',esc(fullAddr(t)))+
+  row('Район',esc(t['addr:suburb']||t['addr:district']))+
+  row('Индекс',esc(t['addr:postcode']))+
+  row('Название',esc(t.name))+
+  row('Тип здания',esc(BT[t.building]||t.building))+
+  row('Этажей',h.lv||'')+
+  row('Год постройки',esc(t.start_date))+
+  row('Материал',esc(t['building:material']))+
+  row('Квартир',esc(t['building:flats']))+
+  row('Крыша',esc(t['roof:shape']))+
+  row('Отопление',esc(t.heating))+
+  `</table>`+
+  `<h3>Что рядом: ${r.pos.toFixed(1)} из 100</h3>${pos}`+
+  `<h3>Что мешает: −${r.pen.toFixed(1)}</h3>${neg}`+
+  actions(h,'way')+tagTable(t);
+ openModal(esc(h.a||'Дом без адреса'),esc(fullAddr(t)||'Адрес в OSM не указан'),body);wire(h);
+}
+$('mx').onclick=closeModal;
+$('modal').onclick=e=>{if(e.target.id=='modal')closeModal()};
+document.addEventListener('keydown',e=>{if(e.key=='Escape')closeModal()});
+map.on('click',clearSel);
 
 /* ---------- списки ---------- */
 function mk(html,fn){const d=document.createElement('div');d.className='item';d.innerHTML=html;d.onclick=fn;$('list').appendChild(d)}
 function list(){
  const q=$('q').value.toLowerCase().trim();$('list').innerHTML='';
  if(mode=='places'){
-  const f=places.filter(p=>on.has(p.k)&&(!q||(p.name+' '+p.addr).toLowerCase().includes(q))).sort((a,b)=>a.name.localeCompare(b.name,'ru'));
-  $('status').textContent=`Найдено: ${f.length}`;
-  f.slice(0,300).forEach(p=>mk(`<b>${esc(p.name)}</b><span>${CATS[p.k].n}${p.addr?' · '+esc(p.addr):''}</span>`,()=>{map.setView([p.lat,p.lon],18);p.m&&p.m.openPopup()}));
+  const f=places.filter(p=>on.has(p.k)&&(!q||(p.name+' '+p.addr+' '+CATS[p.k].n).toLowerCase().includes(q))).sort((a,b)=>a.name.localeCompare(b.name,'ru'));
+  $('status').textContent=`Найдено: ${f.length}`+(f.length>300?' (показаны первые 300)':'');
+  f.slice(0,300).forEach(p=>mk(`<b>${esc(p.name)}</b><span>${CATS[p.k].n}${p.addr?' · '+esc(p.addr):''}</span>`,()=>{map.setView([p.lat,p.lon],18);showPlace(p)}));
  }else{
   if(!H.length||H[0].s==null){$('status').textContent='Дома ещё загружаются…';return}
-  const k=$('kind').value,asc=$('sort').value=='asc';
+  const k=$('kind').value,asc=$('sort').value=='asc',na=$('noaddr').checked;
   const all=H.filter(h=>k=='all'||h.k==k),avg=all.reduce((s,h)=>s+h.s,0)/(all.length||1);
-  const f=all.filter(h=>h.a&&(!q||h.a.toLowerCase().includes(q))).sort((a,b)=>asc?a.s-b.s:b.s-a.s);
-  $('status').textContent=`Домов на карте: ${all.length} · средний балл ${avg.toFixed(0)} · в списке с адресом: ${f.length}`;
-  f.slice(0,100).forEach(h=>mk(`<b><span class="badge" style="background:${col(h.s)}">${Math.round(h.s)}</span>${esc(h.a)}</b><span>${h.lv?h.lv+' эт. · ':''}${h.k=='apt'?'многоэтажка':'частный/низкий'}</span>`,()=>{map.setView([h.lat,h.lon],18);openHouse(h)}));
+  const f=all.filter(h=>(h.a||na)&&(!q||(h.a||'').toLowerCase().includes(q))).sort((a,b)=>asc?a.s-b.s:b.s-a.s);
+  $('status').textContent=`Домов на карте: ${all.length} · средний балл ${avg.toFixed(0)} · в списке: ${f.length}`+(f.length>100?' (первые 100)':'');
+  f.slice(0,100).forEach(h=>{const c=cmp(SA,h.s);
+   mk(`<b><span class="badge" style="background:${col(h.s)}">${Math.round(h.s)}</span>${esc(h.a||'Дом без адреса')}</b><span>${h.lv?h.lv+' эт. · ':''}${h.k=='apt'?'многоэтажка':'частный/низкий'}${c?' · лучше '+fp(c.better)+'% домов':''}</span>`,()=>{map.setView([h.lat,h.lon],18);showHouse(h)})});
  }
 }
 function setMode(m){
  mode=m;$('tp').classList.toggle('act',m=='places');$('tr').classList.toggle('act',m=='rate');
- $('cats').style.display=m=='places'?'flex':'none';$('rbox').style.display=m=='rate'?'block':'none';
- $('q').placeholder=m=='places'?'Поиск: название или адрес':'Поиск по улице или номеру дома';
+ $('cats').style.display=m=='places'?'block':'none';$('rbox').style.display=m=='rate'?'block':'none';
+ $('q').placeholder=m=='places'?'Поиск: название, адрес или категория':'Поиск по улице или номеру дома';
  syncLayers();list();
 }
+
+/* ---------- интерфейс ---------- */
+function setCat(k,v){v?on.add(k):on.delete(k);CATS[k].el.classList.toggle('off',!v)}
+function bulk(keys,v){keys.forEach(k=>setCat(k,v));draw()}
+(function buildCats(){
+ const box=$('cats');
+ const top=document.createElement('div');top.className='cbar';
+ top.innerHTML='<span>Категории</span><span><a>включить все</a><a>выключить все</a></span>';
+ const [a1,a2]=top.querySelectorAll('a');
+ a1.onclick=()=>bulk(Object.keys(CATS),true);a2.onclick=()=>bulk(Object.keys(CATS),false);
+ box.appendChild(top);
+ SEC.forEach(s=>{
+  const keys=s.i.map(x=>x[0]);
+  const h=document.createElement('div');h.className='sh';
+  h.innerHTML=`<b>${s.n}</b><span><a>все</a><a>ничего</a></span>`;
+  const [b1,b2]=h.querySelectorAll('a');
+  b1.onclick=()=>bulk(keys,true);b2.onclick=()=>bulk(keys,false);
+  const cs=document.createElement('div');cs.className='cs';
+  keys.forEach(k=>{
+   const e=document.createElement('div');e.className='chip'+(on.has(k)?'':' off');
+   e.innerHTML=`<i style="background:${CATS[k].c}"></i>${CATS[k].n} <small>0</small>`;
+   CATS[k].el=e;CATS[k].cnt=e.querySelector('small');
+   e.onclick=()=>{setCat(k,!on.has(k));draw()};
+   cs.appendChild(e)});
+  box.append(h,cs);
+ });
+})();
+$('wt').innerHTML=G.map(g=>`<tr><td>${g.n}</td><td>до ${g.w}</td><td>${g.d0}–${g.d1} м</td></tr>`).join('')+
+ NG.map(g=>`<tr><td>${g.n}</td><td>до −${g.w}</td><td>${g.d0}–${g.d1} м</td></tr>`).join('');
 $('tp').onclick=()=>setMode('places');$('tr').onclick=()=>setMode('rate');
-Object.entries(CATS).forEach(([k,v])=>{
- const e=document.createElement('div');e.className='chip';
- e.innerHTML=`<i style="background:${v.c}"></i>${v.n}`;
- e.onclick=()=>{on.has(k)?on.delete(k):on.add(k);e.classList.toggle('off');draw()};
- $('cats').appendChild(e)});
-$('wt').innerHTML=G.map(g=>`<tr><td>${g.n}</td><td>до ${g.w}</td><td>${g.d0}–${g.d1} м</td></tr>`).join('');
-$('q').oninput=list;$('sort').onchange=list;
-$('kind').onchange=()=>{drawHouses();if(mode=='rate'&&map.getZoom()>=17)loadPoly()};
+$('q').oninput=list;$('sort').onchange=list;$('noaddr').onchange=list;
+$('kind').onchange=()=>{drawHouses();renderPoly()};
 map.on('moveend',syncLayers);
 map.on('zoomend',()=>houseLayer.eachLayer(m=>m.setRadius(rad())));
 
 (async()=>{
+ ['bar_places_v2','bar_houses_v1'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}});
+ let nuFail=false;
  try{
   $('status').textContent='Загружаю заведения…';
-  places=await loadPlaces();buildGroups();draw();
+  places=await loadPlaces();buildGroups();
+  const cnt={};places.forEach(p=>cnt[p.k]=(cnt[p.k]||0)+1);
+  Object.keys(CATS).forEach(k=>CATS[k].cnt.textContent=cnt[k]||0);
+  draw();
+  $('status').textContent='Загружаю железную дорогу, промзоны, магистрали…';
+  try{NU=await loadNuis()}catch(e){nuFail=true}
   $('status').textContent='Загружаю дома…';
   H=await loadHouses();
   H.forEach(h=>h.s=rate(h.lat,h.lon).total);
-  drawHouses();
+  buildStats();drawHouses();
+  if(nuFail)toast('Не удалось загрузить ж/д, промзоны и магистрали: рейтинг посчитан без штрафов',7000);
  }catch(e){$('status').textContent='Ошибка загрузки: '+e.message}
 })();
 </script>
