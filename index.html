@@ -45,6 +45,10 @@ details{color:var(--mut)}details table{width:100%;margin-top:4px}details td{padd
 #map{height:100%}
 #toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:rgba(0,0,0,.82);color:#fff;padding:8px 14px;border-radius:8px;font-size:13px;z-index:1500;display:none;max-width:90%}
 
+#srcbar{display:flex;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin-top:8px}
+#srcbar a{color:var(--acc);cursor:pointer;margin-left:10px}
+#srcbar a.dis{opacity:.5;pointer-events:none}
+
 /* окно с информацией */
 #modal{position:fixed;inset:0;z-index:2000;display:none;background:rgba(0,0,0,.5);align-items:center;justify-content:center;padding:16px}
 #modal.show{display:flex}
@@ -84,7 +88,10 @@ details{color:var(--mut)}details table{width:100%;margin-top:4px}details td{padd
 <body>
 <div id="app">
  <aside id="side">
-  <header><h1>Барановичи</h1><input id="q" type="search" placeholder="Поиск: название или адрес"></header>
+  <header><h1>Барановичи</h1><input id="q" type="search" placeholder="Поиск: название или адрес">
+   <div id="srcbar"><span id="src">Данные: загрузка…</span><span><a id="adl">скачать .osm</a><a id="aup">загрузить .osm</a><a id="arst" style="display:none">вернуть Overpass</a></span></div>
+   <input type="file" id="fin" accept=".osm,.xml" hidden>
+  </header>
   <div class="tabs"><div class="tab act" id="tp">Заведения</div><div class="tab" id="tr">Рейтинг домов</div></div>
   <div id="cats"></div>
   <div id="rbox">
@@ -214,15 +221,15 @@ const map=L.map('map').setView([53.1327,26.0139],13);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
 const cv=L.canvas({padding:.5});
 let places=[],layers={},on=new Set(Object.keys(CATS).filter(k=>!OFF.has(k))),H=[],mode='places',sel=null;
-let SA=[],SK={apt:[],priv:[]};
+let SA=[],SK={apt:[],priv:[]},srcFile=false,BRX=new RegExp(BRE);
 const houseLayer=L.layerGroup(),poly=L.layerGroup();
 
 /* ---------- Overpass ---------- */
-async function overpass(q){
+async function overpass(q,text,ms){
  let last;
  for(const ep of EPS){
-  try{const r=await fetch(ep,{method:'POST',body:'data='+encodeURIComponent(q),signal:AbortSignal.timeout(110000)});
-   if(r.ok)return await r.json();last=new Error('HTTP '+r.status)}catch(e){last=e}
+  try{const r=await fetch(ep,{method:'POST',body:'data='+encodeURIComponent(q),signal:AbortSignal.timeout(ms||110000)});
+   if(r.ok)return text?await r.text():await r.json();last=new Error('HTTP '+r.status)}catch(e){last=e}
  }
  throw new Error('Overpass недоступен'+(last?' ('+last.message+')':''));
 }
@@ -259,8 +266,9 @@ async function loadPlaces(){
    return k&&lat!=null?{k,lat:+lat.toFixed(6),lon:+lon.toFixed(6),id:e.id,ty:e.type,t:pruneP(t)}:null}).filter(Boolean);
   cset(key,out);
  }
- return out.map(r=>{const nm=r.t.name||r.t['name:ru'];return {...r,name:nm||CATS[r.k].n,named:!!nm,addr:addr(r.t)}});
+ return out.map(mkPlace);
 }
+function mkPlace(r){const nm=r.t.name||r.t['name:ru'];return {...r,name:nm||CATS[r.k].n,named:!!nm,addr:addr(r.t)}}
 async function loadHouses(){
  const key='bar_houses_v2';
  let out=cget(key,6048e5);
@@ -361,6 +369,7 @@ async function runPoly(){
 }
 async function loadPoly(){
  if(mode!='rate'||map.getZoom()<17)return;
+ if(srcFile){renderPoly();return}
  const vb=map.getBounds();
  if(polyBox&&polyBox.contains(vb))return;
  const b=vb.pad(.5),bb=`(${b.getSouth()},${b.getWest()},${b.getNorth()},${b.getEast()})`;
@@ -373,11 +382,19 @@ async function loadPoly(){
   polyBox=b;renderPoly();toast('');
  }catch(e){toast('Не удалось загрузить контуры зданий: '+e.message,6000)}
 }
+function addPoly(ll,h){
+ L.polygon(ll,{color:'#333',weight:.8,fillColor:col(h.s),fillOpacity:.75})
+  .on('click',e=>{L.DomEvent.stopPropagation(e);showHouse(h)}).addTo(poly);
+}
 function renderPoly(){
  poly.clearLayers();const f=$('kind').value;
- polyData.forEach(({ll,h})=>{if(f!=='all'&&f!==h.k)return;
-  L.polygon(ll,{color:'#333',weight:.8,fillColor:col(h.s),fillOpacity:.75})
-   .on('click',e=>{L.DomEvent.stopPropagation(e);showHouse(h)}).addTo(poly)});
+ if(srcFile){ // контуры всех домов уже есть в файле
+  if(map.getZoom()<17)return;
+  const b=map.getBounds().pad(.3);
+  H.forEach(h=>{if(h.ll&&(f==='all'||f===h.k)&&b.contains([h.lat,h.lon]))addPoly(h.ll,h)});
+  return;
+ }
+ polyData.forEach(({ll,h})=>{if(f==='all'||f===h.k)addPoly(ll,h)});
 }
 
 /* ---------- заведения на карте ---------- */
@@ -558,21 +575,137 @@ $('kind').onchange=()=>{drawHouses();renderPoly()};
 map.on('moveend',syncLayers);
 map.on('zoomend',()=>houseLayer.eachLayer(m=>m.setRadius(rad())));
 
+/* ---------- файл .osm: скачать / загрузить ---------- */
+const tick=()=>new Promise(r=>setTimeout(r,30));
+const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open('baranovichi',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+async function idbOp(mode,fn){const db=await idb();return new Promise((res,rej)=>{const q=fn(db.transaction('kv',mode).objectStore('kv'));q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}
+const idbGet=k=>idbOp('readonly',s=>s.get(k)),idbSet=(k,v)=>idbOp('readwrite',s=>s.put(v,k)),idbDel=k=>idbOp('readwrite',s=>s.delete(k));
+
+function allSels(){
+ const s=[];for(const k in CATS)CATS[k].f.forEach(c=>s.push('nwr'+selOf(c)));
+ s.push(`way["building"~"${BRE}"]`,'way["railway"="rail"][!"service"]','way["landuse"~"^(industrial|railway)$"]','way["highway"~"^(trunk|primary|secondary)$"]');
+ return s;
+}
+async function fetchOsm(){
+ const sels=allSels(),head='[out:xml][timeout:300][maxsize:1073741824];',tail='(._;>>;);out body;';
+ const bad=t=>!/<node /.test(t)||/<remark>[^<]*(error|timed out)/i.test(t);
+ let t;
+ try{t=await overpass(`${head}${AREA}(${sels.map(x=>x+'(area.a);').join('')});${tail}`,true,300000);if(bad(t))throw 0}
+ catch(e){t=await overpass(`${head}(${sels.map(x=>x+FALLBACK+';').join('')});${tail}`,true,300000);if(bad(t))throw new Error('Overpass вернул ошибку или пустой ответ')}
+ return t;
+}
+let dlBusy=false;
+async function downloadOsm(){
+ if(dlBusy)return;dlBusy=true;$('adl').classList.add('dis');
+ toast('Готовлю .osm — это может занять несколько минут…');
+ try{
+  const t=await fetchOsm(),blob=new Blob([t],{type:'application/xml'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download='baranovichi_'+new Date().toISOString().slice(0,10)+'.osm';
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+  toast(`Файл скачан (${Math.round(blob.size/1048576)} МБ)`,5000);
+ }catch(e){toast('Не удалось скачать: '+e.message,7000)}
+ dlBusy=false;$('adl').classList.remove('dis');
+}
+async function parseOsm(text){
+ const doc=new DOMParser().parseFromString(text,'application/xml');
+ if(doc.querySelector('parsererror'))throw new Error('файл не является корректным XML');
+ const root=doc.documentElement;
+ if(root.nodeName!=='osm')throw new Error('это не файл .osm');
+ const tg=el=>{const t={};for(const c of el.children)if(c.nodeName==='tag')t[c.getAttribute('k')]=c.getAttribute('v');return t};
+ const nodes=new Map(),ways=new Map(),rels=[],P=[],Hs=[],nu={r:[],i:[],m:[]};
+ const r6=x=>+x.toFixed(6);
+ for(const el of root.children){
+  if(el.getAttribute('action')==='delete')continue;
+  const n=el.nodeName,id=el.getAttribute('id');
+  if(n==='node'){
+   const lat=+el.getAttribute('lat'),lon=+el.getAttribute('lon');nodes.set(id,[lat,lon]);
+   if(el.firstElementChild){const t=tg(el),k=catOf(t);if(k)P.push({k,lat:r6(lat),lon:r6(lon),id:+id,ty:'node',t:pruneP(t)})}
+  }else if(n==='way'){
+   const nd=[];for(const c of el.children)if(c.nodeName==='nd')nd.push(c.getAttribute('ref'));
+   ways.set(id,{nd,t:tg(el)});
+  }else if(n==='relation'){
+   const t=tg(el);if(!Object.keys(t).length)continue;
+   const m=[];for(const c of el.children)if(c.nodeName==='member')m.push([c.getAttribute('type'),c.getAttribute('ref')]);
+   rels.push({id,t,m});
+  }
+ }
+ const pts=w=>w.nd.map(r=>nodes.get(r)).filter(Boolean);
+ const ctr=ps=>{let a=90,b=180,c=-90,d=-180;for(const p of ps){if(p[0]<a)a=p[0];if(p[0]>c)c=p[0];if(p[1]<b)b=p[1];if(p[1]>d)d=p[1]}return [(a+c)/2,(b+d)/2]};
+ for(const [id,w] of ways){
+  const t=w.t;if(!Object.keys(t).length)continue;
+  const ps=pts(w);if(ps.length<2)continue;
+  const k=catOf(t);
+  if(k||(t.building&&BRX.test(t.building)&&ps.length>=3)){
+   const c=ctr(ps);
+   if(k)P.push({k,lat:r6(c[0]),lon:r6(c[1]),id:+id,ty:'way',t:pruneP(t)});
+   if(t.building&&BRX.test(t.building)&&ps.length>=3)Hs.push({id:+id,lat:r6(c[0]),lon:r6(c[1]),t,ll:ps});
+  }
+  const geo=()=>ps.map(p=>({lat:p[0],lon:p[1]}));
+  if((t.railway==='rail'&&!t.service)||t.landuse==='railway')dens(geo(),nu.r);
+  else if(t.landuse==='industrial')dens(geo(),nu.i);
+  else if(/^(trunk|primary|secondary)$/.test(t.highway||''))dens(geo(),nu.m);
+ }
+ for(const r of rels){
+  const k=catOf(r.t);if(!k)continue;
+  const ps=[];
+  for(const [ty,ref] of r.m){
+   if(ty==='node'){const p=nodes.get(ref);if(p)ps.push(p)}
+   else if(ty==='way'){const w=ways.get(ref);if(w)for(const p of pts(w))ps.push(p)}
+  }
+  if(ps.length){const c=ctr(ps);P.push({k,lat:r6(c[0]),lon:r6(c[1]),id:+r.id,ty:'relation',t:pruneP(r.t)})}
+ }
+ return {places:P,houses:Hs,nu};
+}
+
+function setPlaces(p){
+ places=p;buildGroups();
+ const cnt={};places.forEach(x=>cnt[x.k]=(cnt[x.k]||0)+1);
+ Object.keys(CATS).forEach(k=>CATS[k].cnt.textContent=cnt[k]||0);
+ draw();
+}
+function setHouses(h){
+ H=h;H.forEach(x=>x.s=rate(x.lat,x.lon).total);buildStats();
+ polyData=[];polyBox=null;poly.clearLayers();drawHouses();syncLayers();
+}
+function applyFile(d,fit){
+ srcFile=true;
+ setPlaces(d.places.map(mkPlace));
+ NU=d.nu;
+ setHouses(d.houses.map(r=>{const h=mkHouse(r.id,r.lat,r.lon,r.t,r.t);h.ll=r.ll;return h}));
+ $('src').textContent='Файл: '+d.name+' · '+new Date(d.at).toLocaleDateString('ru');
+ $('src').title=`Заведений: ${places.length}, домов: ${H.length}`;
+ $('arst').style.display='';
+ if(fit){const ps=H.map(h=>[h.lat,h.lon]).concat(places.map(p=>[p.lat,p.lon]));if(ps.length)map.fitBounds(L.latLngBounds(ps).pad(.05))}
+}
+$('adl').onclick=downloadOsm;
+$('aup').onclick=()=>$('fin').click();
+$('arst').onclick=async()=>{try{await idbDel('file')}catch(e){}location.reload()};
+$('fin').onchange=async e=>{
+ const f=e.target.files[0];e.target.value='';if(!f)return;
+ try{
+  toast('Читаю файл…');await tick();
+  const d=await parseOsm(await f.text());
+  if(!d.places.length&&!d.houses.length)throw new Error('в файле нет ни заведений, ни жилых домов');
+  const rec={name:f.name,at:Date.now(),...d};
+  try{await idbSet('file',rec)}catch(x){toast('Файл загружен, но сохранить его в браузере не удалось',5000)}
+  applyFile(rec,true);toast(`Загружено: заведений ${d.places.length}, домов ${d.houses.length}`,4000);
+ }catch(err){toast('Не удалось прочитать файл: '+err.message,7000)}
+};
+
 (async()=>{
  ['bar_places_v2','bar_houses_v1'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}});
  let nuFail=false;
  try{
+  let f=null;try{f=await idbGet('file')}catch(e){}
+  if(f){applyFile(f,false);return}
+  $('src').textContent='Данные: Overpass API';
   $('status').textContent='Загружаю заведения…';
-  places=await loadPlaces();buildGroups();
-  const cnt={};places.forEach(p=>cnt[p.k]=(cnt[p.k]||0)+1);
-  Object.keys(CATS).forEach(k=>CATS[k].cnt.textContent=cnt[k]||0);
-  draw();
+  setPlaces(await loadPlaces());
   $('status').textContent='Загружаю железную дорогу, промзоны, магистрали…';
   try{NU=await loadNuis()}catch(e){nuFail=true}
   $('status').textContent='Загружаю дома…';
-  H=await loadHouses();
-  H.forEach(h=>h.s=rate(h.lat,h.lon).total);
-  buildStats();drawHouses();
+  setHouses(await loadHouses());
   if(nuFail)toast('Не удалось загрузить ж/д, промзоны и магистрали: рейтинг посчитан без штрафов',7000);
  }catch(e){$('status').textContent='Ошибка загрузки: '+e.message}
 })();
